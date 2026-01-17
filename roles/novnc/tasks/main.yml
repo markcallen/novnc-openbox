@@ -114,12 +114,6 @@
   no_log: true
   changed_when: false
 
-- name: Remove old custom vncserver service (if exists)
-  ansible.builtin.file:
-    path: "/etc/systemd/system/vncserver@:{{ vnc_display }}.service"
-    state: absent
-  notify: Reload systemd
-
 - name: Configure TigerVNC server users
   ansible.builtin.lineinfile:
     path: /etc/tigervnc/vncserver.users
