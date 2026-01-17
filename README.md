@@ -13,6 +13,8 @@ Ansible role to:
 - **Secure by default**: VNC bound to localhost, access only via HTTPS
 - **Self-signed TLS or Let's Encrypt**: Works immediately with self-signed cert, easily switch to Let's Encrypt
 - **Lightweight**: Openbox + tint2 minimal desktop environment
+- **Web browsers included**: Google Chrome and Firefox pre-installed with configurable default
+- **Configurable desktops**: Set the number of Openbox virtual desktops
 - **Firewall configured**: UFW enabled with only SSH and HTTPS allowed
 
 ## Prerequisites
@@ -51,6 +53,8 @@ vnc_user: root                    # User that owns the VNC session (default: roo
 vnc_display: 1                    # Display number (default: 1)
 vnc_geometry: "1280x720"          # Screen resolution (default: 1280x720)
 vnc_depth: 24                     # Color depth (default: 24)
+openbox_desktops: 1               # Number of virtual desktops (default: 1)
+default_browser: chrome           # Default browser: chrome or firefox (default: chrome)
 use_self_signed_tls: true         # Use self-signed certificate (default: true)
 use_letsencrypt: false            # Use Let's Encrypt (default: false)
 tls_domain: "desktop.example.com" # Domain for Let's Encrypt (default: desktop.example.com)
@@ -155,6 +159,30 @@ If you have a domain pointing to your server, use Let's Encrypt for a valid cert
   become: yes
   vars:
     vnc_user: ubuntu
+  roles:
+    - novnc
+```
+
+### With Firefox as Default Browser
+
+```yaml
+- name: Deploy with Firefox as default
+  hosts: all
+  become: yes
+  vars:
+    default_browser: firefox
+  roles:
+    - novnc
+```
+
+### With Multiple Virtual Desktops
+
+```yaml
+- name: Deploy with 4 virtual desktops
+  hosts: all
+  become: yes
+  vars:
+    openbox_desktops: 4
   roles:
     - novnc
 ```

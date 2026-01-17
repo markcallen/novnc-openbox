@@ -10,6 +10,9 @@ vnc_password: "changeme"  # Override this in your playbook or vault
 # Openbox settings
 openbox_desktops: 1
 
+# Browser settings
+default_browser: chrome  # Options: chrome, firefox
+
 # Choose one:
 use_self_signed_tls: true
 use_letsencrypt: false
