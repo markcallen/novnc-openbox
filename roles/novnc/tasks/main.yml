@@ -65,6 +65,22 @@
     group: "{{ vnc_user }}"
     mode: "0700"
 
+- name: Create Openbox config directory
+  ansible.builtin.file:
+    path: "{{ vnc_home }}/.config/openbox"
+    state: directory
+    owner: "{{ vnc_user }}"
+    group: "{{ vnc_user }}"
+    mode: "0755"
+
+- name: Deploy Openbox configuration (single desktop)
+  ansible.builtin.template:
+    src: rc.xml.j2
+    dest: "{{ vnc_home }}/.config/openbox/rc.xml"
+    owner: "{{ vnc_user }}"
+    group: "{{ vnc_user }}"
+    mode: "0644"
+
 - name: Create VNC xstartup (Openbox + tint2)
   ansible.builtin.copy:
     dest: "{{ vnc_home }}/.vnc/xstartup"
