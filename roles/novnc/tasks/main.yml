@@ -4,6 +4,7 @@
 - name: Install packages
   ansible.builtin.apt:
     update_cache: true
+    cache_valid_time: 3600
     name:
       - openbox
       - tint2
@@ -33,6 +34,12 @@
   args:
     executable: /bin/bash
   changed_when: false
+
+- name: Deploy custom index.html for noVNC
+  ansible.builtin.template:
+    src: index.html.j2
+    dest: /usr/share/novnc/index.html
+    mode: "0644"
 
 - name: Ensure UFW allows SSH + HTTPS
   community.general.ufw:

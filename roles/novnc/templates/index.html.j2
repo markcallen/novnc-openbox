@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>noVNC Desktop Access</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #e0e0e0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 40px 20px;
+        }
+        .container {
+            max-width: 700px;
+            width: 100%;
+        }
+        h1 {
+            color: #fff;
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        .subtitle {
+            color: #888;
+            text-align: center;
+            margin-bottom: 40px;
+        }
+        .card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 30px;
+            margin-bottom: 20px;
+        }
+        .card h2 {
+            color: #4fc3f7;
+            font-size: 1.2rem;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .connect-btn {
+            display: inline-block;
+            background: linear-gradient(135deg, #4fc3f7 0%, #29b6f6 100%);
+            color: #1a1a2e;
+            text-decoration: none;
+            padding: 15px 40px;
+            border-radius: 8px;
+            font-size: 1.2rem;
+            font-weight: 600;
+            transition: transform 0.2s, box-shadow 0.2s;
+            text-align: center;
+            width: 100%;
+        }
+        .connect-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(79, 195, 247, 0.3);
+        }
+        .instructions {
+            list-style: none;
+        }
+        .instructions li {
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+        }
+        .instructions li:last-child {
+            border-bottom: none;
+        }
+        .step-number {
+            background: #4fc3f7;
+            color: #1a1a2e;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            font-size: 0.85rem;
+            flex-shrink: 0;
+        }
+        code {
+            background: rgba(79, 195, 247, 0.15);
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 0.9em;
+        }
+        a {
+            color: #4fc3f7;
+            text-decoration: none;
+        }
+        a:hover {
+            text-decoration: underline;
+        }
+        .info-grid {
+            display: grid;
+            gap: 10px;
+        }
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        .info-row:last-child {
+            border-bottom: none;
+        }
+        .info-label {
+            color: #888;
+        }
+        .footer {
+            margin-top: 40px;
+            text-align: center;
+            color: #666;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>noVNC Desktop</h1>
+        <p class="subtitle">Browser-based remote desktop access</p>
+
+        <div class="card" style="text-align: center;">
+            <a href="vnc.html" class="connect-btn">Connect to Desktop</a>
+        </div>
+
+        <div class="card">
+            <h2>How to Connect</h2>
+            <ol class="instructions">
+                <li>
+                    <span class="step-number">1</span>
+                    <span>Click the <strong>Connect to Desktop</strong> button above</span>
+                </li>
+                <li>
+                    <span class="step-number">2</span>
+                    <span>In the noVNC interface, click <strong>Connect</strong></span>
+                </li>
+                <li>
+                    <span class="step-number">3</span>
+                    <span>Enter the VNC password when prompted</span>
+                </li>
+                <li>
+                    <span class="step-number">4</span>
+                    <span>You should now see the Openbox desktop with a taskbar</span>
+                </li>
+            </ol>
+        </div>
+
+        <div class="card">
+            <h2>Server Information</h2>
+            <div class="info-grid">
+                <div class="info-row">
+                    <span class="info-label">Display</span>
+                    <span><code>:{{ vnc_display }}</code></span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Resolution</span>
+                    <span><code>{{ vnc_geometry }}</code></span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Desktop</span>
+                    <span>Openbox + tint2</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">VNC User</span>
+                    <span><code>{{ vnc_user }}</code></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>About This Role</h2>
+            <p style="margin-bottom: 15px;">
+                This server was configured using the <strong>novnc-openbox-ansible</strong> role,
+                which sets up a lightweight browser-accessible desktop environment.
+            </p>
+            <div class="info-grid">
+                <div class="info-row">
+                    <span class="info-label">Repository</span>
+                    <span><a href="https://github.com/markcallen/novnc-openbox-ansible" target="_blank">github.com/markcallen/novnc-openbox-ansible</a></span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label">Install</span>
+                    <span><code>ansible-galaxy install git+https://github.com/markcallen/novnc-openbox-ansible.git</code></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p>Powered by <a href="https://github.com/novnc/noVNC" target="_blank">noVNC</a> &bull;
+               <a href="https://github.com/markcallen/novnc-openbox-ansible" target="_blank">novnc-openbox-ansible</a></p>
+        </div>
+    </div>
+</body>
+</html>
