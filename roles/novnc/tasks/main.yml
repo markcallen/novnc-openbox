@@ -1,0 +1,198 @@
+---
+# Main tasks for novnc role
+
+- name: Install packages
+  ansible.builtin.apt:
+    update_cache: true
+    name:
+      - openbox
+      - tint2
+      - xterm
+      - dbus-x11
+      - tigervnc-standalone-server
+      - tigervnc-common
+      - novnc
+      - websockify
+      - nginx
+      - openssl
+      - ufw
+      - certbot
+      - python3-certbot-nginx
+      # Icon themes to fix tint2 warnings
+      - adwaita-icon-theme
+      - hicolor-icon-theme
+      - gnome-icon-theme
+      - librsvg2-common
+      - gtk-update-icon-cache
+    state: present
+
+- name: Update icon cache
+  ansible.builtin.shell: |
+    gtk-update-icon-cache -f /usr/share/icons/hicolor 2>/dev/null || true
+    gtk-update-icon-cache -f /usr/share/icons/Adwaita 2>/dev/null || true
+  args:
+    executable: /bin/bash
+  changed_when: false
+
+- name: Ensure UFW allows SSH + HTTPS
+  community.general.ufw:
+    rule: allow
+    name: "{{ item }}"
+  loop:
+    - OpenSSH
+    - "Nginx Full"
+
+- name: Enable UFW
+  community.general.ufw:
+    state: enabled
+
+- name: Set VNC home directory
+  ansible.builtin.set_fact:
+    vnc_home: "{{ '/root' if vnc_user == 'root' else '/home/' + vnc_user }}"
+
+- name: Create .vnc directory
+  ansible.builtin.file:
+    path: "{{ vnc_home }}/.vnc"
+    state: directory
+    owner: "{{ vnc_user }}"
+    group: "{{ vnc_user }}"
+    mode: "0700"
+
+- name: Create VNC xstartup (Openbox + tint2)
+  ansible.builtin.copy:
+    dest: "{{ vnc_home }}/.vnc/xstartup"
+    owner: "{{ vnc_user }}"
+    group: "{{ vnc_user }}"
+    mode: "0755"
+    content: |
+      #!/bin/sh
+      unset SESSION_MANAGER
+      unset DBUS_SESSION_BUS_ADDRESS
+      export XDG_CURRENT_DESKTOP=openbox
+      export XDG_SESSION_DESKTOP=openbox
+
+      # Start a minimal session
+      dbus-launch --exit-with-session sh -lc '
+        openbox-session &
+        tint2 &
+        xterm &
+        wait
+      '
+
+- name: Ensure VNC password is set
+  become_user: "{{ vnc_user }}"
+  ansible.builtin.shell: |
+    set -e
+    mkdir -p "$HOME/.vnc"
+    echo "{{ vnc_password }}" | vncpasswd -f > "$HOME/.vnc/passwd"
+    chmod 600 "$HOME/.vnc/passwd"
+  args:
+    executable: /bin/bash
+  no_log: true
+  changed_when: false
+
+- name: Remove old custom vncserver service (if exists)
+  ansible.builtin.file:
+    path: "/etc/systemd/system/vncserver@:{{ vnc_display }}.service"
+    state: absent
+  notify: Reload systemd
+
+- name: Configure TigerVNC server users
+  ansible.builtin.lineinfile:
+    path: /etc/tigervnc/vncserver.users
+    regexp: "^:{{ vnc_display }}="
+    line: ":{{ vnc_display }}={{ vnc_user }}"
+    create: true
+    mode: "0644"
+
+- name: Configure TigerVNC options
+  ansible.builtin.copy:
+    dest: "{{ vnc_home }}/.vnc/config"
+    owner: "{{ vnc_user }}"
+    group: "{{ vnc_user }}"
+    mode: "0644"
+    content: |
+      geometry={{ vnc_geometry }}
+      depth={{ vnc_depth }}
+
+- name: Create systemd unit for noVNC (websockify -> VNC)
+  ansible.builtin.template:
+    src: novnc.service.j2
+    dest: /etc/systemd/system/novnc.service
+    mode: "0644"
+  notify: Reload systemd
+
+- name: Generate self-signed cert (if enabled)
+  when: use_self_signed_tls | bool
+  ansible.builtin.shell: |
+    set -e
+    mkdir -p /etc/nginx/ssl
+    if [ ! -f /etc/nginx/ssl/novnc.crt ]; then
+      openssl req -x509 -nodes -newkey rsa:2048 \
+        -keyout /etc/nginx/ssl/novnc.key \
+        -out /etc/nginx/ssl/novnc.crt \
+        -days 365 \
+        -subj "/CN={{ inventory_hostname }}"
+    fi
+  args:
+    executable: /bin/bash
+
+- name: Write nginx site for noVNC over HTTPS
+  ansible.builtin.template:
+    src: nginx-novnc.conf.j2
+    dest: /etc/nginx/sites-available/novnc
+    mode: "0644"
+  notify: Reload nginx
+
+- name: Enable nginx site
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/novnc
+    dest: /etc/nginx/sites-enabled/novnc
+    state: link
+    force: true
+  notify: Reload nginx
+
+- name: Disable default nginx site
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Reload nginx
+
+- name: Flush handlers to ensure systemd is reloaded
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable and start VNC server
+  ansible.builtin.systemd:
+    name: "tigervncserver@:{{ vnc_display }}.service"
+    enabled: true
+    state: restarted
+
+- name: Enable and start noVNC
+  ansible.builtin.systemd:
+    name: novnc.service
+    enabled: true
+    state: restarted
+
+- name: Ensure nginx is started
+  ansible.builtin.systemd:
+    name: nginx
+    enabled: true
+    state: started
+
+- name: Obtain Let's Encrypt cert (optional)
+  when: use_letsencrypt | bool
+  block:
+    - name: Ensure nginx is up for HTTP-01 challenge
+      ansible.builtin.systemd:
+        name: nginx
+        state: started
+
+    - name: Run certbot (nginx plugin)
+      ansible.builtin.command: >
+        certbot --nginx -n
+        -d {{ tls_domain }}
+        -m {{ letsencrypt_email }}
+        --agree-tos
+        --redirect
+      register: certbot_out
+      changed_when: "'Congratulations' in certbot_out.stdout or certbot_out.rc == 0"

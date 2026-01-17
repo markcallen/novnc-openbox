@@ -1,0 +1,9 @@
+# Ansible
+*.retry
+hosts.ini
+
+# macOS
+.DS_Store
+
+# local playbook
+playbook.yml

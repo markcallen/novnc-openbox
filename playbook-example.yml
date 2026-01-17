@@ -1,0 +1,7 @@
+- name: Deploy Openbox + tint2 desktop over HTTPS (noVNC)
+  hosts: all
+  become: yes
+  vars:
+    vnc_user: username
+  roles:
+    - novnc

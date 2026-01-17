@@ -1,0 +1,7 @@
+---
+- name: Openbox + tint2 desktop over HTTPS (noVNC)
+  hosts: all
+  become: true
+
+  roles:
+    - novnc

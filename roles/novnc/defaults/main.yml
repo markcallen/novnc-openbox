@@ -1,0 +1,16 @@
+---
+# Default variables for novnc role
+
+vnc_user: root
+vnc_display: 1
+vnc_geometry: "1280x720"
+vnc_depth: 24
+vnc_password: "changeme"  # Override this in your playbook or vault
+
+# Choose one:
+use_self_signed_tls: true
+use_letsencrypt: false
+
+# Only needed if use_letsencrypt=true
+tls_domain: "desktop.example.com"
+letsencrypt_email: "you@example.com"
