@@ -84,6 +84,12 @@ Install this role:
 ansible-galaxy install git+https://github.com/markcallen/novnc-openbox-ansible.git
 ```
 
+Install role dependencies:
+
+```bash
+ansible-galaxy install -r requirements.yml
+```
+
 Create a playbook from `playbook-example.yml`:
 
 ```yaml

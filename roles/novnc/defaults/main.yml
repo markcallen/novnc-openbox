@@ -12,6 +12,7 @@ openbox_desktops: 1
 
 # Browser settings
 default_browser: chrome  # Options: chrome, firefox
+firefox_profiles: []     # Firefox profiles (required by staticdev.firefox role)
 
 # Choose one:
 use_self_signed_tls: true

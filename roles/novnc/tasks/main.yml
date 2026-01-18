@@ -27,29 +27,6 @@
       - gtk-update-icon-cache
     state: present
 
-- name: Install Firefox browser
-  ansible.builtin.apt:
-    name: firefox
-    state: present
-
-- name: Add Google Chrome apt key
-  ansible.builtin.get_url:
-    url: https://dl.google.com/linux/linux_signing_key.pub
-    dest: /etc/apt/trusted.gpg.d/google-chrome.asc
-    mode: "0644"
-
-- name: Add Google Chrome repository
-  ansible.builtin.apt_repository:
-    repo: "deb [arch=amd64 signed-by=/etc/apt/trusted.gpg.d/google-chrome.asc] https://dl.google.com/linux/chrome/deb/ stable main"
-    filename: google-chrome
-    state: present
-
-- name: Install Google Chrome browser
-  ansible.builtin.apt:
-    name: google-chrome-stable
-    state: present
-    update_cache: true
-
 - name: Set default browser to Chrome
   community.general.alternatives:
     name: x-www-browser
