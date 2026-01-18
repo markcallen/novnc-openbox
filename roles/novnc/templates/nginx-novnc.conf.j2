@@ -6,7 +6,8 @@ map $http_upgrade $connection_upgrade {
 server {
   listen 80 default_server;
   listen [::]:80 default_server;
-  # If you use Let's Encrypt, certbot will manage redirects.
+  server_name {{ tls_domain }};
+
   location / {
     return 301 https://$host$request_uri;
   }
@@ -15,11 +16,11 @@ server {
 server {
   listen 443 ssl http2;
   listen [::]:443 ssl http2;
+  server_name {{ tls_domain }};
 
-  {% if use_self_signed_tls %}
+  # Self-signed cert used initially; certbot will update this if viable
   ssl_certificate     /etc/nginx/ssl/novnc.crt;
   ssl_certificate_key /etc/nginx/ssl/novnc.key;
-  {% endif %}
 
   # noVNC static + websocket proxy
   location / {

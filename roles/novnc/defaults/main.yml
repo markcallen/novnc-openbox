@@ -14,10 +14,17 @@ openbox_desktops: 1
 default_browser: chrome  # Options: chrome, firefox
 firefox_profiles: []     # Firefox profiles (required by staticdev.firefox role)
 
-# Choose one:
-use_self_signed_tls: true
-use_letsencrypt: false
+# TLS/SSL certificate settings
+# When use_certbot is true, the role will check if tls_domain resolves to a
+# publicly routable IP address. If it does, certbot will obtain a Let's Encrypt
+# certificate. If the DNS check fails or the IP is private, it falls back to
+# a self-signed certificate automatically.
+use_certbot: true
 
-# Only needed if use_letsencrypt=true
-tls_domain: "desktop.example.com"
-letsencrypt_email: "you@example.com"
+# Domain for the certificate. Defaults to the inventory hostname (the host as
+# provided to Ansible). Override this only if you need a different domain.
+# tls_domain: "custom.example.com"
+
+# Email for Let's Encrypt registration. If not set, the role will try to get
+# it from git config user.email. If that also fails, falls back to self-signed.
+# letsencrypt_email: "admin@example.com"

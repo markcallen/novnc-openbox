@@ -151,8 +151,68 @@
     mode: "0644"
   notify: Reload systemd
 
-- name: Generate self-signed cert (if enabled)
-  when: use_self_signed_tls | bool
+# DNS resolution and public IP check for certbot
+- name: Set tls_domain from inventory_hostname if not defined
+  ansible.builtin.set_fact:
+    tls_domain: "{{ inventory_hostname }}"
+  when: tls_domain is not defined
+
+- name: Get letsencrypt_email from git config if not defined
+  when: use_certbot | bool and letsencrypt_email is not defined
+  block:
+    - name: Try to get email from git config
+      ansible.builtin.command: git config --global user.email
+      register: git_email
+      changed_when: false
+      failed_when: false
+      delegate_to: localhost
+      become: false
+
+    - name: Set letsencrypt_email from git config
+      ansible.builtin.set_fact:
+        letsencrypt_email: "{{ git_email.stdout | trim }}"
+      when: git_email.rc == 0 and git_email.stdout | trim | length > 0
+
+- name: Check if tls_domain resolves to a public IP
+  when: use_certbot | bool
+  block:
+    - name: Resolve tls_domain to IP address
+      ansible.builtin.command: getent hosts {{ tls_domain }}
+      register: dns_lookup
+      changed_when: false
+      failed_when: false
+
+    - name: Set DNS resolved IP fact
+      ansible.builtin.set_fact:
+        resolved_ip: "{{ dns_lookup.stdout.split()[0] | default('') }}"
+      when: dns_lookup.rc == 0
+
+    - name: Check if resolved IP is publicly routable and email is available
+      ansible.builtin.set_fact:
+        certbot_viable: >-
+          {{
+            dns_lookup.rc == 0 and
+            resolved_ip | default('') != '' and
+            not (resolved_ip | ansible.utils.ipaddr('private')) and
+            not (resolved_ip | ansible.utils.ipaddr('loopback')) and
+            letsencrypt_email is defined and
+            letsencrypt_email | trim | length > 0
+          }}
+
+    - name: Debug certbot viability
+      ansible.builtin.debug:
+        msg: >-
+          DNS lookup for {{ tls_domain }}:
+          {% if dns_lookup.rc == 0 %}resolved to {{ resolved_ip }}{% else %}failed{% endif %},
+          email: {{ letsencrypt_email | default('not set') }},
+          certbot viable: {{ certbot_viable }}
+
+- name: Set certbot_viable to false if use_certbot is disabled
+  ansible.builtin.set_fact:
+    certbot_viable: false
+  when: not (use_certbot | bool)
+
+- name: Generate self-signed cert (always needed for initial nginx startup)
   ansible.builtin.shell: |
     set -e
     mkdir -p /etc/nginx/ssl
@@ -208,8 +268,8 @@
     enabled: true
     state: started
 
-- name: Obtain Let's Encrypt cert (optional)
-  when: use_letsencrypt | bool
+- name: Obtain Let's Encrypt cert via certbot
+  when: certbot_viable | default(false) | bool
   block:
     - name: Ensure nginx is up for HTTP-01 challenge
       ansible.builtin.systemd:
@@ -222,6 +282,5 @@
         -d {{ tls_domain }}
         -m {{ letsencrypt_email }}
         --agree-tos
-        --redirect
       register: certbot_out
       changed_when: "'Congratulations' in certbot_out.stdout or certbot_out.rc == 0"
