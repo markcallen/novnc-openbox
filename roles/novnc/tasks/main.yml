@@ -19,12 +19,42 @@
       - ufw
       - certbot
       - python3-certbot-nginx
+      - gpg
+      - ca-certificates
+      - fonts-liberation
+      - libu2f-udev
       # Icon themes to fix tint2 warnings
       - adwaita-icon-theme
       - hicolor-icon-theme
       - gnome-icon-theme
       - librsvg2-common
       - gtk-update-icon-cache
+    state: present
+
+- name: Remove conflicting Google Chrome apt source files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/apt/sources.list.d/google-chrome.list
+    - /etc/apt/sources.list.d/dl_google_com_linux_chrome_deb.list
+
+- name: Install Google Chrome signing key
+  ansible.builtin.get_url:
+    url: https://dl.google.com/linux/linux_signing_key.pub
+    dest: /usr/share/keyrings/googlechrome.pub
+    mode: "0644"
+
+- name: Configure Google Chrome apt repository
+  ansible.builtin.apt_repository:
+    repo: "deb [arch=amd64 signed-by=/usr/share/keyrings/googlechrome.pub] https://dl.google.com/linux/chrome/deb/ stable main"
+    filename: google-chrome
+    state: present
+    update_cache: true
+
+- name: Install Google Chrome
+  ansible.builtin.apt:
+    name: google-chrome-stable
     state: present
 
 - name: Set default browser to Chrome

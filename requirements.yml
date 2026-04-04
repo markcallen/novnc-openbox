@@ -9,4 +9,3 @@ collections:
 
 roles:
   - name: staticdev.firefox
-  - name: ajholanda.googlechrome

@@ -110,7 +110,7 @@ ansible-galaxy install -r requirements.yml
 
 This installs:
 - collections: `community.general`, `ansible.utils`
-- roles: `staticdev.firefox`, `ajholanda.googlechrome`
+- roles: `staticdev.firefox`
 
 Create a playbook from `playbook-example.yml`:
 
