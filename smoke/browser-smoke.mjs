@@ -108,17 +108,53 @@ async function waitForCanvasActivity(page) {
 }
 
 async function maybeEnterPassword(page, vncPassword) {
-  const passwordInput = page.locator("#noVNC_password");
-  if (await passwordInput.count() && await passwordInput.isVisible()) {
-    await passwordInput.fill(vncPassword);
-    await page.locator("#noVNC_connect_button").click();
-    return;
-  }
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector("canvas");
+    if (canvas && canvas.width > 0 && canvas.height > 0) {
+      return true;
+    }
 
-  const passwordDialogInput = page.locator('input[type="password"]');
-  if (await passwordDialogInput.count() && await passwordDialogInput.first().isVisible()) {
-    await passwordDialogInput.first().fill(vncPassword);
-    await page.getByRole("button", { name: /connect/i }).click();
+    return Boolean(
+      document.querySelector("#noVNC_password") ||
+      document.querySelector("#noVNC_password_input") ||
+      document.querySelector('input[type="password"]')
+    );
+  }, { timeout: 30000 });
+
+  const submittedPassword = await page.evaluate((password) => {
+    const canvas = document.querySelector("canvas");
+    if (canvas && canvas.width > 0 && canvas.height > 0) {
+      return false;
+    }
+
+    const passwordInput =
+      document.querySelector("#noVNC_password") ||
+      document.querySelector("#noVNC_password_input") ||
+      document.querySelector('input[type="password"]');
+
+    if (!(passwordInput instanceof HTMLInputElement)) {
+      return false;
+    }
+
+    passwordInput.value = password;
+    passwordInput.dispatchEvent(new Event("input", { bubbles: true }));
+    passwordInput.dispatchEvent(new Event("change", { bubbles: true }));
+
+    const connectButton =
+      document.querySelector("#noVNC_connect_button") ||
+      Array.from(document.querySelectorAll("button, input[type='button'], input[type='submit']"))
+        .find((element) => /connect/i.test(element.textContent || element.value || ""));
+
+    if (connectButton instanceof HTMLElement) {
+      connectButton.click();
+      return true;
+    }
+
+    return false;
+  }, vncPassword);
+
+  if (submittedPassword) {
+    await page.waitForTimeout(2000);
   }
 }
 
@@ -132,12 +168,10 @@ async function main() {
   const page = await context.newPage();
 
   try {
-    await page.goto(options.url, { waitUntil: "networkidle", timeout: 60000 });
     const vncUrl = new URL("/vnc.html", options.url);
     vncUrl.searchParams.set("autoconnect", "1");
     vncUrl.searchParams.set("resize", "remote");
-    vncUrl.searchParams.set("password", options.vncPassword);
-    await page.goto(vncUrl.toString(), { waitUntil: "networkidle", timeout: 60000 });
+    await page.goto(vncUrl.toString(), { waitUntil: "domcontentloaded", timeout: 60000 });
     await maybeEnterPassword(page, options.vncPassword);
     await waitForCanvasActivity(page);
     await page.screenshot({ path: options.screenshot, fullPage: true });

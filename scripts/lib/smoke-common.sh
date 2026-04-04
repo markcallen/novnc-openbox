@@ -15,7 +15,7 @@ ssh_private_key=""
 ssh_key_dir="$repo_root/.smoke-keys"
 ansible_user="ubuntu"
 instance_type="t3.small"
-ssh_cidr="0.0.0.0/0"
+ssh_cidr=""
 http_cidr="0.0.0.0/0"
 https_cidr="0.0.0.0/0"
 name_prefix="novnc-smoke"
@@ -44,66 +44,96 @@ require_cmd() {
   command -v "$1" >/dev/null 2>&1 || die "Missing required command: $1"
 }
 
+require_option_value() {
+  local flag="$1"
+  local value="${2-}"
+
+  [[ -n "$value" ]] || die "Missing value for $flag"
+}
+
 normalize_domain() {
   printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed 's/\.$//'
+}
+
+resolve_public_ssh_cidr() {
+  local public_ip
+
+  require_cmd curl
+  public_ip="$(curl -fsSL --connect-timeout 10 --max-time 20 https://checkip.amazonaws.com 2>/dev/null | tr -d '[:space:]')"
+  [[ "$public_ip" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || die "Unable to detect a public IPv4 address for SSH. Provide --ssh-cidr explicitly."
+  printf '%s/32\n' "$public_ip"
 }
 
 smoke_parse_common_args() {
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --mode)
+        require_option_value "$1" "${2-}"
         mode="$2"
         shift 2
         ;;
       --target)
+        require_option_value "$1" "${2-}"
         target_mode="$2"
         shift 2
         ;;
       --stack-name)
+        require_option_value "$1" "${2-}"
         stack_name="$2"
         shift 2
         ;;
       --aws-region)
+        require_option_value "$1" "${2-}"
         aws_region="$2"
         shift 2
         ;;
       --ssh-key-dir)
+        require_option_value "$1" "${2-}"
         ssh_key_dir="$2"
         shift 2
         ;;
       --ansible-user)
+        require_option_value "$1" "${2-}"
         ansible_user="$2"
         shift 2
         ;;
       --instance-type)
+        require_option_value "$1" "${2-}"
         instance_type="$2"
         shift 2
         ;;
       --ssh-cidr)
+        require_option_value "$1" "${2-}"
         ssh_cidr="$2"
         shift 2
         ;;
       --http-cidr)
+        require_option_value "$1" "${2-}"
         http_cidr="$2"
         shift 2
         ;;
       --https-cidr)
+        require_option_value "$1" "${2-}"
         https_cidr="$2"
         shift 2
         ;;
       --name-prefix)
+        require_option_value "$1" "${2-}"
         name_prefix="$2"
         shift 2
         ;;
       --vnc-password)
+        require_option_value "$1" "${2-}"
         vnc_password="$2"
         shift 2
         ;;
       --certbot-email)
+        require_option_value "$1" "${2-}"
         certbot_email="$2"
         shift 2
         ;;
       --tls-domain)
+        require_option_value "$1" "${2-}"
         tls_domain="$2"
         shift 2
         ;;
@@ -112,6 +142,7 @@ smoke_parse_common_args() {
         shift
         ;;
       --artifacts-dir)
+        require_option_value "$1" "${2-}"
         artifacts_dir="$2"
         shift 2
         ;;
@@ -209,14 +240,21 @@ ensure_default_vpc_exists() {
 }
 
 write_state_file() {
+  local previous_umask
+
   mkdir -p "$state_dir"
   chmod 700 "$state_dir"
+  previous_umask="$(umask)"
+  umask 077
 
   cat >"$state_file" <<EOF
 STACK_NAME="$stack_name"
 AWS_REGION="$aws_region"
 AWS_KEY_NAME="$aws_key_name"
 SSH_PRIVATE_KEY="$ssh_private_key"
+SSH_CIDR="$ssh_cidr"
+HTTP_CIDR="$http_cidr"
+HTTPS_CIDR="$https_cidr"
 PUBLIC_IP="$public_ip"
 PUBLIC_DNS="$public_dns"
 ROUTE53_ZONE_ID="$route53_zone_id"
@@ -226,6 +264,8 @@ ANSIBLE_USER="$ansible_user"
 VNC_PASSWORD="$vnc_password"
 NAME_PREFIX="$name_prefix"
 EOF
+  chmod 600 "$state_file"
+  umask "$previous_umask"
 }
 
 load_state_file() {
@@ -431,6 +471,9 @@ prepare_provision_context() {
 
   ensure_no_existing_state_file
   ensure_default_vpc_exists
+  if [[ -z "$ssh_cidr" ]]; then
+    ssh_cidr="$(resolve_public_ssh_cidr)"
+  fi
 
   aws_key_name="${name_prefix}-${stack_name}"
   ssh_private_key="$ssh_key_dir/${aws_key_name}.pem"
@@ -453,6 +496,9 @@ prepare_existing_context() {
   aws_region="${AWS_REGION:-$aws_region}"
   aws_key_name="${AWS_KEY_NAME:-$aws_key_name}"
   ssh_private_key="${SSH_PRIVATE_KEY:-$ssh_private_key}"
+  ssh_cidr="${SSH_CIDR:-$ssh_cidr}"
+  http_cidr="${HTTP_CIDR:-$http_cidr}"
+  https_cidr="${HTTPS_CIDR:-$https_cidr}"
   public_ip="${PUBLIC_IP:-$public_ip}"
   public_dns="${PUBLIC_DNS:-$public_dns}"
   route53_zone_id="${ROUTE53_ZONE_ID:-$route53_zone_id}"
@@ -461,6 +507,10 @@ prepare_existing_context() {
   ansible_user="${ANSIBLE_USER:-$ansible_user}"
   vnc_password="${VNC_PASSWORD:-$vnc_password}"
   name_prefix="${NAME_PREFIX:-$name_prefix}"
+
+  if [[ -z "$ssh_cidr" ]]; then
+    ssh_cidr="0.0.0.0/0"
+  fi
 }
 
 prepare_terraform() {

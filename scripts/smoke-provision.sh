@@ -15,7 +15,7 @@ Options:
   --ssh-key-dir PATH       Directory for generated SSH keys. Default: .smoke-keys under the repo root
   --ansible-user USER      SSH user for the AMI. Default: ubuntu
   --instance-type TYPE     EC2 instance type. Default: t3.small
-  --ssh-cidr CIDR          CIDR allowed for SSH. Default: 0.0.0.0/0
+  --ssh-cidr CIDR          CIDR allowed for SSH. Default: detected public IP/32
   --http-cidr CIDR         CIDR allowed for HTTP. Default: 0.0.0.0/0
   --https-cidr CIDR        CIDR allowed for HTTPS. Default: 0.0.0.0/0
   --name-prefix PREFIX     AWS resource name prefix. Default: novnc-smoke

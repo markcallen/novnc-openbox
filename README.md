@@ -421,6 +421,10 @@ The script always generates a fresh local SSH keypair, imports the public key to
 AWS as an EC2 key pair, and prints the resulting `ssh` command after
 provisioning. Generated keys are stored under `.smoke-keys/`.
 
+If `--ssh-cidr` is omitted, the provision script detects the caller's current
+public IPv4 address and uses a `/32` SSH allow-list instead of opening SSH to
+the internet.
+
 The smoke workflow is single-stack only. If a state file already exists under
 `.smoke-state/`, `provision` refuses to run until you destroy the existing
 stack.

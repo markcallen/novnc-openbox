@@ -50,9 +50,8 @@ variable "root_volume_size_gb" {
 }
 
 variable "ssh_cidr" {
-  description = "CIDR allowed to reach SSH on the smoke test instance."
+  description = "CIDR allowed to reach SSH on the smoke test instance. Provide an explicit trusted CIDR such as your current public IP in /32 form."
   type        = string
-  default     = "0.0.0.0/0"
 }
 
 variable "http_cidr" {

@@ -29,10 +29,19 @@ data "aws_subnets" "default" {
     name   = "vpc-id"
     values = [data.aws_vpc.default.id]
   }
+}
+
+data "aws_subnet" "default" {
+  for_each = toset(data.aws_subnets.default.ids)
+  id       = each.value
+}
+
+data "aws_ec2_instance_type_offerings" "available" {
+  location_type = "availability-zone"
 
   filter {
-    name   = "availability-zone"
-    values = [local.selected_availability_zone]
+    name   = "instance-type"
+    values = [var.instance_type]
   }
 }
 
@@ -62,9 +71,16 @@ data "aws_ami" "ubuntu" {
 }
 
 locals {
-  stack_name                 = terraform.workspace == "default" ? var.stack_name : terraform.workspace
-  resource_name              = "${var.name_prefix}-${local.stack_name}"
-  selected_availability_zone = var.availability_zone != "" ? var.availability_zone : "${var.aws_region}a"
+  stack_name    = terraform.workspace == "default" ? var.stack_name : terraform.workspace
+  resource_name = "${var.name_prefix}-${local.stack_name}"
+  selected_subnet_id = try([
+    for subnet in values(data.aws_subnet.default) : subnet.id
+    if(
+      var.availability_zone != "" ?
+      subnet.availability_zone == var.availability_zone :
+      contains(data.aws_ec2_instance_type_offerings.available.locations, subnet.availability_zone)
+    )
+  ][0], "")
 }
 
 resource "aws_security_group" "smoke" {
@@ -114,7 +130,7 @@ resource "aws_security_group" "smoke" {
 resource "aws_instance" "smoke" {
   ami                         = data.aws_ami.ubuntu.id
   instance_type               = var.instance_type
-  subnet_id                   = data.aws_subnets.default.ids[0]
+  subnet_id                   = local.selected_subnet_id
   vpc_security_group_ids      = [aws_security_group.smoke.id]
   key_name                    = var.key_name
   associate_public_ip_address = true
@@ -129,5 +145,12 @@ resource "aws_instance" "smoke" {
     Name    = local.resource_name
     Purpose = "smoke-test"
     Stack   = local.stack_name
+  }
+
+  lifecycle {
+    precondition {
+      condition     = local.selected_subnet_id != ""
+      error_message = var.availability_zone != "" ? "No default subnet was found in availability zone ${var.availability_zone}." : "No default subnet was found in an availability zone that supports ${var.instance_type}."
+    }
   }
 }
