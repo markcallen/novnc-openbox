@@ -1,0 +1,13 @@
+---
+profile: basic
+exclude_paths:
+  - .ansible/
+  - .ballast/
+  - .git/
+  - .smoke-artifacts/
+  - .smoke-keys/
+  - node_modules/
+offline: true
+skip_list:
+  - var-naming[no-role-prefix]
+var_naming_pattern: "^[a-z_][a-z0-9_]*$"

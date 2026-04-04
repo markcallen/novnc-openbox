@@ -16,8 +16,8 @@ ssh_key_dir="$repo_root/.smoke-keys"
 ansible_user="ubuntu"
 instance_type="t3.small"
 ssh_cidr=""
-http_cidr="0.0.0.0/0"
-https_cidr="0.0.0.0/0"
+http_cidr=""
+https_cidr=""
 name_prefix="novnc-smoke"
 vnc_password="SmokePassw0rd!"
 certbot_email=""
@@ -473,6 +473,20 @@ prepare_provision_context() {
   ensure_default_vpc_exists
   if [[ -z "$ssh_cidr" ]]; then
     ssh_cidr="$(resolve_public_ssh_cidr)"
+  fi
+  if [[ -z "$http_cidr" ]]; then
+    if [[ "$mode" == "certbot" || "$mode" == "both" ]]; then
+      http_cidr="0.0.0.0/0"
+    else
+      http_cidr="$ssh_cidr"
+    fi
+  fi
+  if [[ -z "$https_cidr" ]]; then
+    if [[ "$mode" == "certbot" || "$mode" == "both" ]]; then
+      https_cidr="0.0.0.0/0"
+    else
+      https_cidr="$ssh_cidr"
+    fi
   fi
 
   aws_key_name="${name_prefix}-${stack_name}"

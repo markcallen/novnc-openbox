@@ -1,6 +1,7 @@
 # Ansible
 *.retry
 hosts.ini
+.ansible/
 
 # macOS
 .DS_Store
@@ -23,3 +24,4 @@ node_modules/
 # terraform local runtime state
 smoke/ec2/.terraform/
 smoke/ec2/terraform.tfstate.d/
+.ballast/

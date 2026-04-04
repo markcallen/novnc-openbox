@@ -118,11 +118,11 @@
 
 - name: Set VNC home directory
   ansible.builtin.set_fact:
-    vnc_home: "{{ '/root' if vnc_user == 'root' else '/home/' + vnc_user }}"
+    novnc_vnc_home: "{{ '/root' if vnc_user == 'root' else '/home/' + vnc_user }}"
 
 - name: Create .vnc directory
   ansible.builtin.file:
-    path: "{{ vnc_home }}/.vnc"
+    path: "{{ novnc_vnc_home }}/.vnc"
     state: directory
     owner: "{{ vnc_user }}"
     group: "{{ vnc_user }}"
@@ -130,7 +130,7 @@
 
 - name: Create Openbox config directory
   ansible.builtin.file:
-    path: "{{ vnc_home }}/.config/openbox"
+    path: "{{ novnc_vnc_home }}/.config/openbox"
     state: directory
     owner: "{{ vnc_user }}"
     group: "{{ vnc_user }}"
@@ -139,14 +139,14 @@
 - name: Deploy Openbox configuration
   ansible.builtin.template:
     src: rc.xml.j2
-    dest: "{{ vnc_home }}/.config/openbox/rc.xml"
+    dest: "{{ novnc_vnc_home }}/.config/openbox/rc.xml"
     owner: "{{ vnc_user }}"
     group: "{{ vnc_user }}"
     mode: "0644"
 
 - name: Create VNC xstartup (Openbox + tint2)
   ansible.builtin.copy:
-    dest: "{{ vnc_home }}/.vnc/xstartup"
+    dest: "{{ novnc_vnc_home }}/.vnc/xstartup"
     owner: "{{ vnc_user }}"
     group: "{{ vnc_user }}"
     mode: "0755"
@@ -169,9 +169,10 @@
       "
 
 - name: Ensure VNC password is set
+  become: true
   become_user: "{{ vnc_user }}"
   ansible.builtin.shell: |
-    set -e
+    set -euo pipefail
     mkdir -p "$HOME/.vnc"
     echo "{{ vnc_password }}" | vncpasswd -f > "$HOME/.vnc/passwd"
     chmod 600 "$HOME/.vnc/passwd"
@@ -190,7 +191,7 @@
 
 - name: Configure TigerVNC options
   ansible.builtin.copy:
-    dest: "{{ vnc_home }}/.vnc/config"
+    dest: "{{ novnc_vnc_home }}/.vnc/config"
     owner: "{{ vnc_user }}"
     group: "{{ vnc_user }}"
     mode: "0644"
@@ -206,64 +207,63 @@
   notify: Reload systemd
 
 # DNS resolution and public IP check for certbot
-- name: Set tls_domain from inventory_hostname if not defined
+- name: Set TLS domain fact
   ansible.builtin.set_fact:
-    tls_domain: "{{ inventory_hostname }}"
-  when: tls_domain is not defined
+    novnc_tls_domain: "{{ tls_domain | default(inventory_hostname) }}"
 
-- name: Get letsencrypt_email from git config if not defined
-  when: use_certbot | bool and letsencrypt_email is not defined
-  block:
-    - name: Try to get email from git config
-      ansible.builtin.command: git config --global user.email
-      register: git_email
-      changed_when: false
-      failed_when: false
-      delegate_to: localhost
-      become: false
-
-    - name: Set letsencrypt_email from git config
-      ansible.builtin.set_fact:
-        letsencrypt_email: "{{ git_email.stdout | trim }}"
-      when: git_email.rc == 0 and git_email.stdout | trim | length > 0
+- name: Set Let's Encrypt email fact
+  ansible.builtin.set_fact:
+    novnc_letsencrypt_email: >-
+      {{
+        letsencrypt_email
+        | default(
+            lookup(
+              'ansible.builtin.pipe',
+              'git config --global --get user.email 2>/dev/null',
+              errors='ignore'
+            ),
+            true
+          )
+        | trim
+      }}
+  when: use_certbot | bool
 
 - name: Check if tls_domain resolves to a public IP
   when: use_certbot | bool
   block:
     - name: Resolve tls_domain to IP address
-      ansible.builtin.command: getent hosts {{ tls_domain }}
-      register: dns_lookup
+      ansible.builtin.command: getent hosts {{ novnc_tls_domain }}
+      register: novnc_dns_lookup
       changed_when: false
       failed_when: false
 
     - name: Set DNS resolved IP fact
       ansible.builtin.set_fact:
-        resolved_ip: "{{ dns_lookup.stdout.split()[0] | default('') }}"
-      when: dns_lookup.rc == 0
+        novnc_resolved_ip: "{{ novnc_dns_lookup.stdout.split()[0] | default('') }}"
+      when: novnc_dns_lookup.rc == 0
 
     - name: Check if resolved IP is publicly routable and email is available
       ansible.builtin.set_fact:
-        certbot_viable: >-
+        novnc_certbot_viable: >-
           {{
-            dns_lookup.rc == 0 and
-            resolved_ip | default('') != '' and
-            not (resolved_ip | ansible.utils.ipaddr('private')) and
-            not (resolved_ip | ansible.utils.ipaddr('loopback')) and
-            letsencrypt_email is defined and
-            letsencrypt_email | trim | length > 0
+            novnc_dns_lookup.rc == 0 and
+            novnc_resolved_ip | default('') != '' and
+            not (novnc_resolved_ip | ansible.utils.ipaddr('private')) and
+            not (novnc_resolved_ip | ansible.utils.ipaddr('loopback')) and
+            novnc_letsencrypt_email | default('') | length > 0
           }}
 
     - name: Debug certbot viability
       ansible.builtin.debug:
         msg: >-
-          DNS lookup for {{ tls_domain }}:
-          {% if dns_lookup.rc == 0 %}resolved to {{ resolved_ip }}{% else %}failed{% endif %},
-          email: {{ letsencrypt_email | default('not set') }},
-          certbot viable: {{ certbot_viable }}
+          DNS lookup for {{ novnc_tls_domain }}:
+          {% if novnc_dns_lookup.rc == 0 %}resolved to {{ novnc_resolved_ip }}{% else %}failed{% endif %},
+          email: {{ novnc_letsencrypt_email | default('not set') }},
+          certbot viable: {{ novnc_certbot_viable }}
 
-- name: Set certbot_viable to false if use_certbot is disabled
+- name: Set novnc_certbot_viable to false if use_certbot is disabled
   ansible.builtin.set_fact:
-    certbot_viable: false
+    novnc_certbot_viable: false
   when: not (use_certbot | bool)
 
 - name: Create nginx SSL directory
@@ -325,13 +325,15 @@
     state: started
 
 - name: Obtain Let's Encrypt cert via certbot
-  when: certbot_viable | default(false) | bool
+  when: novnc_certbot_viable | default(false) | bool
   block:
     - name: Run certbot (nginx plugin)
       ansible.builtin.command: >
         certbot --nginx -n
-        -d {{ tls_domain }}
-        -m {{ letsencrypt_email }}
+        -d {{ novnc_tls_domain }}
+        -m {{ novnc_letsencrypt_email }}
         --agree-tos
-      register: certbot_out
-      changed_when: "'Congratulations' in certbot_out.stdout or certbot_out.rc == 0"
+      args:
+        creates: "/etc/letsencrypt/live/{{ novnc_tls_domain }}/fullchain.pem"
+      register: novnc_certbot_out
+      changed_when: novnc_certbot_out.rc == 0
