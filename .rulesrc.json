@@ -1,0 +1,28 @@
+{
+  "targets": [
+    "codex"
+  ],
+  "agents": [
+    "local-dev",
+    "docs",
+    "cicd",
+    "observability",
+    "publishing",
+    "linting",
+    "logging",
+    "testing"
+  ],
+  "ballastVersion": "5.5.1",
+  "languages": [
+    "ansible",
+    "terraform"
+  ],
+  "paths": {
+    "ansible": [
+      "."
+    ],
+    "terraform": [
+      "smoke/ec2"
+    ]
+  }
+}

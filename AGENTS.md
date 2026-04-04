@@ -387,3 +387,26 @@ Templates are in `roles/novnc/templates/` with `.j2` extension:
 - **README.md**: User-facing documentation and troubleshooting
 - **ansible.cfg**: Ansible behavior configuration
 - **hosts.ini.example**: Inventory template
+
+## Installed agent rules
+
+Created by Ballast. Do not edit this section.
+
+Read and follow these rule files in `.codex/rules/` when they apply:
+
+- `.codex/rules/common/local-dev-badges.md` — Rules for common/local-dev-badges
+- `.codex/rules/common/local-dev-env.md` — Rules for common/local-dev-env
+- `.codex/rules/common/local-dev-license.md` — Rules for common/local-dev-license
+- `.codex/rules/common/local-dev-mcp.md` — Rules for common/local-dev-mcp
+- `.codex/rules/common/docs.md` — Rules for common/docs
+- `.codex/rules/common/cicd.md` — Rules for common/cicd
+- `.codex/rules/common/observability.md` — Rules for common/observability
+- `.codex/rules/common/publishing-libraries.md` — Rules for common/publishing-libraries
+- `.codex/rules/common/publishing-sdks.md` — Rules for common/publishing-sdks
+- `.codex/rules/common/publishing-apps.md` — Rules for common/publishing-apps
+- `.codex/rules/ansible/ansible-linting.md` — Rules for ansible/linting
+- `.codex/rules/ansible/ansible-logging.md` — Rules for ansible/logging
+- `.codex/rules/ansible/ansible-testing.md` — Rules for ansible/testing
+- `.codex/rules/terraform/terraform-linting.md` — Rules for terraform/linting
+- `.codex/rules/terraform/terraform-logging.md` — Rules for terraform/logging
+- `.codex/rules/terraform/terraform-testing.md` — Rules for terraform/testing
