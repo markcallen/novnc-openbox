@@ -6,7 +6,7 @@ map $http_upgrade $connection_upgrade {
 server {
   listen 80 default_server;
   listen [::]:80 default_server;
-  server_name {{ tls_domain }};
+  server_name {{ novnc_tls_domain }};
 
   location / {
     return 301 https://$host$request_uri;
@@ -16,7 +16,7 @@ server {
 server {
   listen 443 ssl http2;
   listen [::]:443 ssl http2;
-  server_name {{ tls_domain }};
+  server_name {{ novnc_tls_domain }};
 
   # Self-signed cert used initially; certbot will update this if viable
   ssl_certificate     /etc/nginx/ssl/novnc.crt;
