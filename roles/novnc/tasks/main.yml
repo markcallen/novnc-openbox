@@ -31,19 +31,24 @@
       - gtk-update-icon-cache
     state: present
 
-- name: Remove conflicting Google Chrome apt source files
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: absent
-  loop:
-    - /etc/apt/sources.list.d/google-chrome.list
-    - /etc/apt/sources.list.d/dl_google_com_linux_chrome_deb.list
+- name: Fail when Chrome is requested on a non-x86_64 host
+  ansible.builtin.fail:
+    msg: >-
+      default_browser is set to chrome, but Google Chrome is only configured for
+      x86_64 hosts in this role. Use default_browser=firefox or override the
+      browser installation for this architecture.
+  when:
+    - default_browser == "chrome"
+    - ansible_architecture != "x86_64"
 
 - name: Install Google Chrome signing key
   ansible.builtin.get_url:
     url: https://dl.google.com/linux/linux_signing_key.pub
     dest: /usr/share/keyrings/googlechrome.pub
     mode: "0644"
+  when:
+    - default_browser == "chrome"
+    - ansible_architecture == "x86_64"
 
 - name: Configure Google Chrome apt repository
   ansible.builtin.apt_repository:
@@ -51,11 +56,17 @@
     filename: google-chrome
     state: present
     update_cache: true
+  when:
+    - default_browser == "chrome"
+    - ansible_architecture == "x86_64"
 
 - name: Install Google Chrome
   ansible.builtin.apt:
     name: google-chrome-stable
     state: present
+  when:
+    - default_browser == "chrome"
+    - ansible_architecture == "x86_64"
 
 - name: Warn when VNC session is configured to run as root
   ansible.builtin.debug:
@@ -152,7 +163,7 @@
         tint2 &
         xterm &
       {% if smoke_test_marker_enabled | bool %}
-        xterm -title SMOKE_READY -geometry 44x8+20+20 -bg '#00ff66' -fg black -e sh -lc 'printf \"SMOKE READY\\n\"; exec sh' &
+        xterm -title SMOKE_READY -geometry 44x8+20+20 -bg '#00ff66' -fg black -e sh -lc \"printf 'SMOKE READY\n'; exec sh\" &
       {% endif %}
         wait
       "
