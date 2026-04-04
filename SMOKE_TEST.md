@@ -18,9 +18,9 @@ The smoke workflow uses these scripts:
 - `scripts/smoke-playwright.sh`: launches Chromium with Playwright, opens
   `vnc.html`, enters the VNC password, waits for the VNC canvas to render, and
   verifies the green smoke marker on the desktop
-- `scripts/smoke-destroy.sh`: destroys the Terraform workspace, deletes the
-  temporary AWS key pair, deletes the local SSH key, and removes the saved smoke
-  state
+- `scripts/smoke-destroy.sh`: destroys the Terraform-managed smoke resources,
+  deletes the temporary AWS key pair, deletes the local SSH key, and removes the
+  saved smoke state
 
 The workflow persists state in `.smoke-state/<stack>.env` so the later stages
 know which host, key, password, and URL to use.
@@ -46,6 +46,9 @@ nvm use
 ansible-galaxy install -r requirements.yml
 npm ci
 ```
+
+If you do not use `nvm`, install Node.js 22 or newer with your preferred package
+manager, then run `ansible-galaxy install -r requirements.yml` and `npm ci`.
 
 ## AWS CLI Setup
 
@@ -183,6 +186,12 @@ If you passed `--vnc-password`, use that value instead.
 
 Because the certificate is self-signed, your browser will show a certificate
 warning. Continue past the warning for the smoke session.
+
+In self-signed mode, the smoke scripts default `--http-cidr` and
+`--https-cidr` to the same detected public IP CIDR used for SSH access, rather
+than `0.0.0.0/0`. That means `https://<public-ip>/` and
+`https://<public-ip>/vnc.html` are usually only reachable from the provisioning
+machine's current public IP unless you override those flags.
 
 ### Certbot mode
 
