@@ -55,13 +55,11 @@ variable "ssh_cidr" {
 }
 
 variable "http_cidr" {
-  description = "CIDR allowed to reach HTTP on the smoke test instance."
+  description = "CIDR allowed to reach HTTP on the smoke test instance. For Certbot validation you may need 0.0.0.0/0."
   type        = string
-  default     = "0.0.0.0/0"
 }
 
 variable "https_cidr" {
-  description = "CIDR allowed to reach HTTPS on the smoke test instance."
+  description = "CIDR allowed to reach HTTPS on the smoke test instance. For public browser checks you may need a broader range than /32."
   type        = string
-  default     = "0.0.0.0/0"
 }

@@ -1,0 +1,56 @@
+---
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-merge-conflict
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+
+  - repo: https://github.com/adrienverge/yamllint.git
+    rev: v1.38.0
+    hooks:
+      - id: yamllint
+        args:
+          - --config-file=.yamllint
+
+  - repo: https://github.com/ansible/ansible-lint
+    rev: v25.12.2
+    hooks:
+      - id: ansible-lint
+        files: ^(site\.yml|playbook-example\.yml|requirements\.yml|roles/novnc/)
+
+  - repo: https://github.com/antonbabenko/pre-commit-terraform
+    rev: v1.100.0
+    hooks:
+      - id: terraform_fmt
+        files: ^smoke/ec2/
+      - id: terraform_validate
+        args:
+          - --hook-config=--tf-init-args=-backend=false
+        files: ^smoke/ec2/
+      - id: terraform_tflint
+        files: ^smoke/ec2/
+      - id: terraform_tfsec
+        files: ^smoke/ec2/
+
+  - repo: local
+    hooks:
+      - id: ansible-site-syntax-check
+        name: ansible-playbook site.yml --syntax-check
+        entry: >-
+          env ANSIBLE_LOCAL_TEMP=/tmp/.ansible-local
+          ANSIBLE_REMOTE_TEMP=/tmp/.ansible-remote
+          ansible-playbook -i localhost, site.yml --syntax-check
+        language: system
+        pass_filenames: false
+        files: ^(site\.yml|roles/novnc/|requirements\.yml|ansible\.cfg)$
+      - id: ansible-playbook-example-syntax-check
+        name: ansible-playbook playbook-example.yml --syntax-check
+        entry: >-
+          env ANSIBLE_LOCAL_TEMP=/tmp/.ansible-local
+          ANSIBLE_REMOTE_TEMP=/tmp/.ansible-remote
+          ansible-playbook -i localhost, playbook-example.yml --syntax-check
+        language: system
+        pass_filenames: false
+        files: ^(playbook-example\.yml|roles/novnc/|requirements\.yml|ansible\.cfg)$

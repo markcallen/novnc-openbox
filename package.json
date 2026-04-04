@@ -1,8 +1,13 @@
 {
   "name": "novnc-openbox-ansible-smoke",
+  "license": "MIT",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
+    "lint:smoke": "node --check smoke/browser-smoke.mjs",
     "smoke:playwright": "node smoke/browser-smoke.mjs"
   },
   "devDependencies": {

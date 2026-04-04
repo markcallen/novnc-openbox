@@ -1,25 +1,3 @@
-terraform {
-  required_version = ">= 1.5.0"
-
-  required_providers {
-    aws = {
-      source  = "hashicorp/aws"
-      version = "~> 5.0"
-    }
-  }
-}
-
-provider "aws" {
-  region = var.aws_region
-
-  default_tags {
-    tags = {
-      Project     = var.project_name
-      Environment = var.environment
-    }
-  }
-}
-
 data "aws_vpc" "default" {
   default = true
 }
@@ -112,6 +90,7 @@ resource "aws_security_group" "smoke" {
     cidr_blocks = [var.https_cidr]
   }
 
+  # tfsec:ignore:aws-ec2-no-public-egress-sgr This ephemeral smoke host must reach package mirrors, AWS APIs, and Let's Encrypt endpoints.
   egress {
     description = "All outbound"
     from_port   = 0
@@ -139,6 +118,12 @@ resource "aws_instance" "smoke" {
     volume_size           = var.root_volume_size_gb
     volume_type           = "gp3"
     delete_on_termination = true
+    encrypted             = true
+  }
+
+  metadata_options {
+    http_endpoint = "enabled"
+    http_tokens   = "required"
   }
 
   tags = {
