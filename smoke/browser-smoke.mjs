@@ -58,7 +58,7 @@ async function waitForCanvasActivity(page) {
   await page.waitForFunction(() => {
     const canvas = document.querySelector("canvas");
     return Boolean(canvas && canvas.width > 0 && canvas.height > 0);
-  }, { timeout: 30000 });
+  }, { timeout: 60000 });
 
   await page.waitForTimeout(5000);
 
@@ -108,6 +108,8 @@ async function waitForCanvasActivity(page) {
 }
 
 async function maybeEnterPassword(page, vncPassword) {
+  await page.waitForTimeout(5000);
+
   await page.waitForFunction(() => {
     const canvas = document.querySelector("canvas");
     if (canvas && canvas.width > 0 && canvas.height > 0) {
@@ -119,14 +121,18 @@ async function maybeEnterPassword(page, vncPassword) {
       document.querySelector("#noVNC_password_input") ||
       document.querySelector('input[type="password"]')
     );
-  }, { timeout: 30000 });
+  }, { timeout: 60000 });
 
-  const submittedPassword = await page.evaluate((password) => {
+  const connected = await page.evaluate(() => {
     const canvas = document.querySelector("canvas");
-    if (canvas && canvas.width > 0 && canvas.height > 0) {
-      return false;
-    }
+    return Boolean(canvas && canvas.width > 0 && canvas.height > 0);
+  });
 
+  if (connected) {
+    return;
+  }
+
+  const submitCredentials = async () => page.evaluate((password) => {
     const passwordInput =
       document.querySelector("#noVNC_password") ||
       document.querySelector("#noVNC_password_input") ||
@@ -136,25 +142,38 @@ async function maybeEnterPassword(page, vncPassword) {
       return false;
     }
 
+    passwordInput.focus();
     passwordInput.value = password;
     passwordInput.dispatchEvent(new Event("input", { bubbles: true }));
     passwordInput.dispatchEvent(new Event("change", { bubbles: true }));
 
     const connectButton =
+      document.querySelector("#noVNC_credentials_button") ||
       document.querySelector("#noVNC_connect_button") ||
       Array.from(document.querySelectorAll("button, input[type='button'], input[type='submit']"))
-        .find((element) => /connect/i.test(element.textContent || element.value || ""));
+        .find((element) => /connect|send credentials/i.test(element.textContent || element.value || ""));
 
     if (connectButton instanceof HTMLElement) {
       connectButton.click();
       return true;
     }
 
-    return false;
+    passwordInput.form?.requestSubmit();
+    return true;
   }, vncPassword);
 
-  if (submittedPassword) {
-    await page.waitForTimeout(2000);
+  await submitCredentials();
+  await page.waitForTimeout(5000);
+
+  const passwordStillVisible = await page.evaluate(() => Boolean(
+    document.querySelector("#noVNC_password") ||
+    document.querySelector("#noVNC_password_input") ||
+    document.querySelector('input[type="password"]')
+  ));
+
+  if (passwordStillVisible) {
+    await submitCredentials();
+    await page.waitForTimeout(5000);
   }
 }
 
