@@ -261,7 +261,7 @@
           email: {{ novnc_letsencrypt_email | default('not set') }},
           certbot viable: {{ novnc_certbot_viable }}
 
-- name: Set certbot_viable to false if use_certbot is disabled
+- name: Set novnc_certbot_viable to false if use_certbot is disabled
   ansible.builtin.set_fact:
     novnc_certbot_viable: false
   when: not (use_certbot | bool)
