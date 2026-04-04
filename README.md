@@ -23,6 +23,7 @@ Let's Encrypt certificates.
 - [Documentation index](docs/README.md)
 - [Getting started](docs/getting-started.md)
 - [Architecture](docs/architecture.md)
+- [Smoke test runbook](SMOKE_TEST.md)
 - [Smoke testing](docs/smoke-testing.md)
 - [Troubleshooting](docs/troubleshooting.md)
 
@@ -181,7 +182,8 @@ scripts/smoke-destroy.sh
 ```
 
 See [docs/smoke-testing.md](docs/smoke-testing.md) for the EC2, DNS, and
-Playwright details.
+Playwright details, or use the prescriptive [SMOKE_TEST.md](SMOKE_TEST.md)
+runbook for the full AWS CLI and browser workflow.
 
 ## Development Notes
 
