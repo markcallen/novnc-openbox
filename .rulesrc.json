@@ -22,6 +22,7 @@
       "."
     ],
     "terraform": [
+      ".",
       "smoke/ec2"
     ]
   }
