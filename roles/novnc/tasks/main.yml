@@ -19,6 +19,10 @@
       - ufw
       - certbot
       - python3-certbot-nginx
+      - gpg
+      - ca-certificates
+      - fonts-liberation
+      - libu2f-udev
       # Icon themes to fix tint2 warnings
       - adwaita-icon-theme
       - hicolor-icon-theme
@@ -26,6 +30,51 @@
       - librsvg2-common
       - gtk-update-icon-cache
     state: present
+
+- name: Fail when Chrome is requested on a non-x86_64 host
+  ansible.builtin.fail:
+    msg: >-
+      default_browser is set to chrome, but Google Chrome is only configured for
+      x86_64 hosts in this role. Use default_browser=firefox or override the
+      browser installation for this architecture.
+  when:
+    - default_browser == "chrome"
+    - ansible_architecture != "x86_64"
+
+- name: Install Google Chrome signing key
+  ansible.builtin.get_url:
+    url: https://dl.google.com/linux/linux_signing_key.pub
+    dest: /usr/share/keyrings/googlechrome.pub
+    mode: "0644"
+  when:
+    - default_browser == "chrome"
+    - ansible_architecture == "x86_64"
+
+- name: Configure Google Chrome apt repository
+  ansible.builtin.apt_repository:
+    repo: "deb [arch=amd64 signed-by=/usr/share/keyrings/googlechrome.pub] https://dl.google.com/linux/chrome/deb/ stable main"
+    filename: google-chrome
+    state: present
+    update_cache: true
+  when:
+    - default_browser == "chrome"
+    - ansible_architecture == "x86_64"
+
+- name: Install Google Chrome
+  ansible.builtin.apt:
+    name: google-chrome-stable
+    state: present
+  when:
+    - default_browser == "chrome"
+    - ansible_architecture == "x86_64"
+
+- name: Warn when VNC session is configured to run as root
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: vnc_user is set to root. Running the desktop session as root is
+      discouraged and should only be used when strictly necessary. Prefer an
+      existing non-root account such as ubuntu.
+  when: vnc_user == "root"
 
 - name: Set default browser to Chrome
   community.general.alternatives:
@@ -39,13 +88,15 @@
     path: /usr/bin/firefox
   when: default_browser == "firefox"
 
-- name: Update icon cache
-  ansible.builtin.shell: |
-    gtk-update-icon-cache -f /usr/share/icons/hicolor 2>/dev/null || true
-    gtk-update-icon-cache -f /usr/share/icons/Adwaita 2>/dev/null || true
-  args:
-    executable: /bin/bash
+- name: Update icon cache (hicolor)
+  ansible.builtin.command: gtk-update-icon-cache -f /usr/share/icons/hicolor
   changed_when: false
+  failed_when: false
+
+- name: Update icon cache (Adwaita)
+  ansible.builtin.command: gtk-update-icon-cache -f /usr/share/icons/Adwaita
+  changed_when: false
+  failed_when: false
 
 - name: Deploy custom index.html for noVNC
   ansible.builtin.template:
@@ -85,7 +136,7 @@
     group: "{{ vnc_user }}"
     mode: "0755"
 
-- name: Deploy Openbox configuration (single desktop)
+- name: Deploy Openbox configuration
   ansible.builtin.template:
     src: rc.xml.j2
     dest: "{{ vnc_home }}/.config/openbox/rc.xml"
@@ -107,12 +158,15 @@
       export XDG_SESSION_DESKTOP=openbox
 
       # Start a minimal session
-      dbus-launch --exit-with-session sh -lc '
+      dbus-launch --exit-with-session sh -lc "
         openbox-session &
         tint2 &
         xterm &
+      {% if smoke_test_marker_enabled | bool %}
+        xterm -title SMOKE_READY -geometry 44x8+20+20 -bg '#00ff66' -fg black -e sh -lc \"printf 'SMOKE READY\n'; exec sh\" &
+      {% endif %}
         wait
-      '
+      "
 
 - name: Ensure VNC password is set
   become_user: "{{ vnc_user }}"
@@ -212,19 +266,21 @@
     certbot_viable: false
   when: not (use_certbot | bool)
 
-- name: Generate self-signed cert (always needed for initial nginx startup)
-  ansible.builtin.shell: |
-    set -e
-    mkdir -p /etc/nginx/ssl
-    if [ ! -f /etc/nginx/ssl/novnc.crt ]; then
-      openssl req -x509 -nodes -newkey rsa:2048 \
-        -keyout /etc/nginx/ssl/novnc.key \
-        -out /etc/nginx/ssl/novnc.crt \
-        -days 365 \
-        -subj "/CN={{ inventory_hostname }}"
-    fi
+- name: Create nginx SSL directory
+  ansible.builtin.file:
+    path: /etc/nginx/ssl
+    state: directory
+    mode: "0755"
+
+- name: Generate self-signed cert (for initial nginx startup)
+  ansible.builtin.command: >
+    openssl req -x509 -nodes -newkey rsa:2048
+    -keyout /etc/nginx/ssl/novnc.key
+    -out /etc/nginx/ssl/novnc.crt
+    -days 365
+    -subj "/CN={{ inventory_hostname }}"
   args:
-    executable: /bin/bash
+    creates: /etc/nginx/ssl/novnc.crt
 
 - name: Write nginx site for noVNC over HTTPS
   ansible.builtin.template:
@@ -271,11 +327,6 @@
 - name: Obtain Let's Encrypt cert via certbot
   when: certbot_viable | default(false) | bool
   block:
-    - name: Ensure nginx is up for HTTP-01 challenge
-      ansible.builtin.systemd:
-        name: nginx
-        state: started
-
     - name: Run certbot (nginx plugin)
       ansible.builtin.command: >
         certbot --nginx -n

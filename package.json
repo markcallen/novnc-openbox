@@ -1,0 +1,11 @@
+{
+  "name": "novnc-openbox-ansible-smoke",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "smoke:playwright": "node smoke/browser-smoke.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.59.1"
+  }
+}

@@ -2,6 +2,6 @@
   hosts: all
   become: yes
   vars:
-    vnc_user: username
+    vnc_user: ubuntu
   roles:
     - novnc

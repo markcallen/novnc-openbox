@@ -1,7 +1,10 @@
 ---
 # Default variables for novnc role
 
-vnc_user: root
+# Default to the standard Ubuntu login user on Ubuntu hosts. Override this on
+# Debian or any system where a different existing non-root user should own the
+# desktop session.
+vnc_user: "{{ 'ubuntu' if ansible_distribution == 'Ubuntu' else 'root' }}"
 vnc_display: 1
 vnc_geometry: "1280x720"
 vnc_depth: 24
@@ -13,6 +16,7 @@ openbox_desktops: 1
 # Browser settings
 default_browser: chrome  # Options: chrome, firefox
 firefox_profiles: []     # Firefox profiles (required by staticdev.firefox role)
+smoke_test_marker_enabled: false
 
 # TLS/SSL certificate settings
 # When use_certbot is true, the role will check if tls_domain resolves to a
