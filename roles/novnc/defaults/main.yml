@@ -1,7 +1,10 @@
 ---
 # Default variables for novnc role
 
-vnc_user: root
+# Default to the standard Ubuntu login user on Ubuntu hosts. Override this on
+# Debian or any system where a different existing non-root user should own the
+# desktop session.
+vnc_user: "{{ 'ubuntu' if ansible_distribution == 'Ubuntu' else 'root' }}"
 vnc_display: 1
 vnc_geometry: "1280x720"
 vnc_depth: 24

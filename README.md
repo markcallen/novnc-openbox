@@ -19,11 +19,14 @@ Ansible role to:
 
 ## Prerequisites
 
-The role can run as `root` by default, or as an existing non-root Linux user
-via `vnc_user`.
+The desktop session should run as an existing non-root Linux user via
+`vnc_user`. On Ubuntu hosts, the default is `ubuntu`.
 
-If you want to use a non-root account, create that user first and ensure it has
-sudo access and a valid home directory.
+Running the VNC desktop as `root` is discouraged and should only be used when
+strictly necessary.
+
+If you use a custom account, create that user first and ensure it has sudo
+access and a valid home directory.
 
 One option is [markcallen/myuser](https://github.com/markcallen/myuser).
 
@@ -43,7 +46,7 @@ Create a playbook:
 
 Then run it and create the user:
 ```
-ansible-playbook -i <hostname>, -u root playbook.yml
+ansible-playbook -i <hostname>, -u ubuntu playbook.yml
 ```
 
 ## Variables
@@ -53,7 +56,7 @@ ansible-playbook -i <hostname>, -u root playbook.yml
 These have sensible defaults but can be overridden:
 
 ```yaml
-vnc_user: root                    # User that owns the VNC session (default: root)
+vnc_user: ubuntu                  # Default on Ubuntu; override with another existing non-root user as needed
 vnc_display: 1                    # Display number (default: 1)
 vnc_geometry: "1280x720"          # Screen resolution (default: 1280x720)
 vnc_depth: 24                     # Color depth (default: 24)
@@ -127,7 +130,7 @@ Create a playbook from `playbook-example.yml`:
 Run the playbook:
 
 ```bash
-ansible-playbook -i <hostname>, -u root playbook.yml
+ansible-playbook -i <hostname>, -u ubuntu playbook.yml
 ```
 
 **Note**: The comma after the hostname is required for inline inventory.
@@ -135,7 +138,7 @@ ansible-playbook -i <hostname>, -u root playbook.yml
 Example:
 
 ```bash
-ansible-playbook -i 192.168.1.100, -u root playbook.yml
+ansible-playbook -i 192.168.1.100, -u ubuntu playbook.yml
 ```
 
 Set `vnc_password` explicitly. The role writes the VNC password file
@@ -199,7 +202,8 @@ certificate:
     - novnc
 ```
 
-The `vnc_user` account must already exist on the target host.
+The `vnc_user` account must already exist on the target host. Avoid `root`
+unless you have a specific operational need for it.
 
 ### With Firefox as Default Browser
 
@@ -259,7 +263,7 @@ pip install --upgrade ansible
 - Internet connectivity (for downloading packages)
 - `apt` package manager
 - SSH access with privilege escalation (`become: yes`)
-- An existing user account if `vnc_user` is not `root`
+- An existing user account for `vnc_user`
 - Open inbound ports 80 and 443 if you want browser access from outside the host
 
 ## Troubleshooting
@@ -332,7 +336,7 @@ ansible-lint roles/novnc/tasks/main.yml
 yamllint .
 
 # Dry-run to see what would change
-ansible-playbook -i <hostname>, -u root site.yml --check
+ansible-playbook -i <hostname>, -u ubuntu site.yml --check
 
 # Run locally on your machine
 ansible-playbook -i localhost, --connection=local site.yml
@@ -373,6 +377,10 @@ Requirements:
 - local `terraform`, `aws`, `ansible-playbook`, `ansible-galaxy`, `ssh`, `node`, and `npm`
 - AWS credentials configured locally
 - a default VPC in the target AWS region
+
+The smoke scripts use the standard Ubuntu AMI login user by default:
+- SSH / Ansible user: `ubuntu`
+- VNC desktop user on Ubuntu hosts: `ubuntu`
 
 If the AWS account does not have a default VPC in that region, create one with:
 

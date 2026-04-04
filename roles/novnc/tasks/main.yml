@@ -57,6 +57,14 @@
     name: google-chrome-stable
     state: present
 
+- name: Warn when VNC session is configured to run as root
+  ansible.builtin.debug:
+    msg: >-
+      WARNING: vnc_user is set to root. Running the desktop session as root is
+      discouraged and should only be used when strictly necessary. Prefer an
+      existing non-root account such as ubuntu.
+  when: vnc_user == "root"
+
 - name: Set default browser to Chrome
   community.general.alternatives:
     name: x-www-browser
